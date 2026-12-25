@@ -1,6 +1,12 @@
 'use strict';
 const app=document.querySelector('#app');
 let lang='ca',session=null,timer=null;
+const storageKey='rb4-pau-attempt-v2';
+const audioFiles={'26-j':['2026','ord','261'],'26-s':['2026','ext','262'],'25-j':['2025','ord','251'],'25-s':['2025','ext','253']};
+function officialAudio(id,g){const [year,dir,prefix]=audioFiles[id];return base+'examens-'+year+'/analisi-musical/'+dir+'/pau_amus'+prefix+g+'.zip'}
+function saveAttempt(){if(!session)return;try{const {exam,audio,...state}=session;sessionStorage.setItem(storageKey,JSON.stringify({...state,examId:exam.id,scroll:window.scrollY}));}catch{}}
+function restoreAttempt(){try{const saved=JSON.parse(sessionStorage.getItem(storageKey)||'null');if(!saved)return null;const exam=exams.find(x=>x.id===saved.examId);if(!exam)return null;const {examId,scroll,...state}=saved;session={...state,exam,audio:{},listened:state.listened||{}};return scroll||0}catch{return null}}
+function revokeGroup(file){(file?.tracks||[]).forEach(t=>URL.revokeObjectURL(t.url))}
 try{lang=localStorage.getItem('rb4-pau-lang')==='es'?'es':'ca'}catch{}
 const L=(ca,es)=>lang==='ca'?ca:es;
 const tr=o=>o[lang]||o.ca;
@@ -11,7 +17,7 @@ const link=(url,label,classes='')=>'<a class="'+classes+'" href="'+e(url)+'">'+e
 function setNav(){document.documentElement.lang=lang;document.querySelector('#nav-home').textContent=L('Inici i períodes','Inicio y periodos');document.querySelector('#nav-exam').textContent=L('Exàmens PAU','Exámenes PAU');document.querySelector('#nav-theory').textContent=L('Teoria','Teoría');for(const code of ['ca','es'])document.querySelector('#'+code).setAttribute('aria-pressed',String(code===lang))}
 function header(title,desc,label){return '<section class="hero"><div class="eyebrow">'+e(label||'PAU · Anàlisi Musical II')+'</div><h1>'+e(title)+'</h1><p>'+e(desc)+'</p></section>'}
 function home(){
- app.innerHTML=header(L('Exàmens PAU interactius','Exámenes PAU interactivos'),L('Practica amb convocatòries anteriors de Catalunya. Corregeix cada exercici i repassa la teoria exacta que necessites.','Practica con convocatorias anteriores de Cataluña. Corrige cada ejercicio y repasa la teoría exacta que necesitas.'))+'<div class="notice">'+e(L('Adaptacions didàctiques de les convocatòries oficials. Els exercicis 1–3 necessiten les audicions originals; pots carregar els teus arxius autoritzats localment. Sense àudio només és avaluable el comentari de text. No es puja cap arxiu.','Adaptaciones didácticas de las convocatorias oficiales. Los ejercicios 1–3 necesitan las audiciones originales; puedes cargar tus archivos autorizados localmente. Sin audio solo se puede evaluar el comentario de texto. No se sube ningún archivo.'))+'</div>'+(session?'<div class="summary">'+e(L('Tens una pràctica oberta.','Tienes una práctica abierta.'))+' '+btn(L('Continua','Continúa'),'resume')+'</div>':'')+'<div class="grid">'+exams.map(x=>'<article class="card"><span class="tag">Catalunya · '+e(x.id.startsWith('26')?'2026':'2025')+'</span><h2>'+e(tr(x.desc))+'</h2><p class="muted">'+e(L('16 preguntes · 4 exercicis · 10 punts','16 preguntas · 4 ejercicios · 10 puntos'))+'</p><div class="actions">'+btn(L('Practicar','Practicar'),'start:'+x.id+':practice')+btn(L('Simulacre · 90 min','Simulacro · 90 min'),'start:'+x.id+':simulation','btn secondary')+'</div></article>').join('')+'</div><div class="actions">'+link('#theory',L('Consulta totes les fitxes de teoria','Consulta todas las fichas de teoría'),'btn secondary')+'<a href="'+archive+'" target="_blank" rel="noopener">'+e(L('Arxiu oficial de Canal Universitats','Archivo oficial de Canal Universitats'))+'</a></div>';
+ app.innerHTML=header(L('Exàmens PAU interactius','Exámenes PAU interactivos'),L('Practica amb convocatòries anteriors de Catalunya. Corregeix cada exercici i repassa la teoria exacta que necessites.','Practica con convocatorias anteriores de Cataluña. Corrige cada ejercicio y repasa la teoría exacta que necesitas.'))+'<div class="notice">'+e(L('Adaptacions didàctiques de les convocatòries oficials. Als exercicis 1–3 trobaràs l’enllaç directe al fitxer oficial (ZIP). Selecciona l’arxiu que tinguis al dispositiu per escoltar-lo aquí, o indica que ja l’has escoltat. Les respostes es conserven.','Adaptaciones didácticas de las convocatorias oficiales. En los ejercicios 1–3 encontrarás el enlace directo al archivo oficial (ZIP). Selecciona el archivo que tengas en tu dispositivo para escucharlo aquí, o indica que ya lo has escuchado. Las respuestas se conservan.'))+'</div>'+(session?'<div class="summary">'+e(L('Tens una pràctica oberta.','Tienes una práctica abierta.'))+' '+btn(L('Continua','Continúa'),'resume')+'</div>':'')+'<div class="grid">'+exams.map(x=>'<article class="card"><span class="tag">Catalunya · '+e(x.id.startsWith('26')?'2026':'2025')+'</span><h2>'+e(tr(x.desc))+'</h2><p class="muted">'+e(L('16 preguntes · 4 exercicis · 10 punts','16 preguntas · 4 ejercicios · 10 puntos'))+'</p><div class="actions">'+btn(L('Practicar','Practicar'),'start:'+x.id+':practice')+btn(L('Simulacre · 90 min','Simulacro · 90 min'),'start:'+x.id+':simulation','btn secondary')+'</div></article>').join('')+'</div><div class="actions">'+link('#theory',L('Consulta totes les fitxes de teoria','Consulta todas las fichas de teoría'),'btn secondary')+'<a href="'+archive+'" target="_blank" rel="noopener">'+e(L('Arxiu oficial de Canal Universitats','Archivo oficial de Canal Universitats'))+'</a></div>';
 }
 function theoryPage(key){
 const th=theory[key];
@@ -19,9 +25,9 @@ if(th){app.innerHTML=header(tr(th.title),L('Fitxa de repàs • concepte musical
 else{app.innerHTML=header(L('Fitxes de teoria','Fichas de teoría'),L('Conceptes per identificar, descriure i comparar audicions.','Conceptos para identificar, describir y comparar audiciones.'))+'<div class="grid">'+Object.entries(theory).map(([k,t])=>'<article class="card theory"><h3>'+e(tr(t.title))+'</h3><p>'+e(tr(t.body).split('. ')[0])+'.</p><div class="actions">'+link('#theory/'+k,L('Repàs del concepte','Repaso del concepto'),'btn secondary')+'</div></article>').join('')+'</div>'}
 }
 const groupName=g=>({1:L('1 · Identificació auditiva','1 · Identificación auditiva'),2:L('2 · Anàlisi d’una obra','2 · Análisis de una obra'),3:L('3 · Comparació d’obres','3 · Comparación de obras'),4:L('4 · Comentari de text','4 · Comentario de texto')})[g];
-function clearAudio(){if(session)Object.values(session.audio).forEach(f=>URL.revokeObjectURL(f.url))}
-function start(id,mode){if(session&&!session.finished&&!confirm(L('Comença un examen nou? Es perdran les respostes de l’anterior.','¿Empezar un examen nuevo? Se perderán las respuestas del anterior.')))return;clearAudio();const exam=exams.find(x=>x.id===id);session={exam,mode,answers:{},checked:{},self:{},audio:{},finished:false,deadline:Date.now()+90*60000,lastQ:null};location.hash='attempt';renderAttempt();window.scrollTo(0,0)}
-const available=q=>q.group===4||!!session.audio[q.group];
+function clearAudio(){if(session)Object.values(session.audio).forEach(revokeGroup)}
+function start(id,mode){if(session&&!session.finished&&!confirm(L('Comença un examen nou? Es perdran les respostes de l’anterior.','¿Empezar un examen nuevo? Se perderán las respuestas del anterior.')))return;clearAudio();const exam=exams.find(x=>x.id===id);session={exam,mode,answers:{},checked:{},self:{},audio:{},listened:{},finished:false,deadline:Date.now()+90*60000,lastQ:null};location.hash='attempt';renderAttempt();window.scrollTo(0,0);saveAttempt()}
+const available=q=>q.group===4||!!session.audio[q.group]||!!session.listened[q.group];
 function tick(){if(!session||session.mode!=='simulation'||session.finished)return;const sec=Math.max(0,Math.ceil((session.deadline-Date.now())/1000));const el=document.querySelector('#timer');if(el)el.textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');if(sec===0)finish(true)}
 function feedback(q){
  const checked=session.finished||session.checked[q.id];
@@ -37,11 +43,44 @@ function question(q){
  const checked=session.finished||session.checked[q.id],enabled=available(q)&&!checked;
  const title=q.part==='2B'?L('Anàlisi oberta','Análisis abierto'):q.options?L('Tria una resposta','Elige una respuesta'):L('Resposta oberta','Respuesta abierta');
  let input=q.options?'<fieldset '+(!enabled?'disabled':'')+'><legend class="sr">'+e(title)+'</legend>'+q.options.map((o,i)=>'<label class="choice"><input type="radio" name="q'+q.id+'" value="'+i+'" data-id="'+q.id+'" '+(session.answers[q.id]===i?'checked':'')+'><span>'+e(tr(o))+'</span></label>').join('')+'</fieldset>':'<textarea data-id="'+q.id+'" aria-label="'+e(tr(q.prompt))+'" placeholder="'+e(L('Escriu aquí la resposta...','Escribe aquí la respuesta...'))+'" '+(!enabled?'disabled':'')+'>'+e(session.answers[q.id]||'')+'</textarea>';
- return '<article class="question" id="q'+q.id+'"><span class="tag">'+e(q.part+' · '+fmt(q.points)+' '+L(q.points===1?'punt':'punts',q.points===1?'punto':'puntos'))+'</span><h3>'+e(tr(q.prompt))+'</h3>'+(!available(q)&&!checked?'<p class="muted">'+e(L('Cal carregar l’àudio de l’exercici per respondre.','Hay que cargar el audio del ejercicio para responder.'))+'</p>':'')+input+(!checked&&session.mode==='practice'?'<div class="actions">'+btn(available(q)?L('Corregeix','Corrige'):L('Consulta la solució (sense puntuació)','Consulta la solución (sin puntuación)'),'check:'+q.id,'btn secondary')+'</div>':'')+feedback(q)+'</article>'
+ return '<article class="question" id="q'+q.id+'"><span class="tag">'+e(q.part+' · '+fmt(q.points)+' '+L(q.points===1?'punt':'punts',q.points===1?'punto':'puntos'))+'</span><h3>'+e(tr(q.prompt))+'</h3>'+(!available(q)&&!checked?'<p class="muted">'+e(L('Escolta l’àudio de l’exercici i confirma-ho per respondre.','Escucha el audio del ejercicio y confírmalo para responder.'))+'</p>':'')+input+(!checked&&session.mode==='practice'?'<div class="actions">'+btn(available(q)?L('Corregeix','Corrige'):L('Consulta la solució (sense puntuació)','Consulta la solución (sin puntuación)'),'check:'+q.id,'btn secondary')+'</div>':'')+feedback(q)+'</article>'
 }
 function audioPanel(g){
- const file=session.audio[g];
- return '<div class="audio-panel"><strong>'+e(L('Àudio original autoritzat','Audio original autorizado'))+'</strong><p class="muted">'+e(g===1?L('Selecciona el fitxer que conté els cinc fragments de l’exercici 1.','Selecciona el archivo que contiene los cinco fragmentos del ejercicio 1.'):g===2?L('Selecciona el fitxer de l’exercici 2.','Selecciona el archivo del ejercicio 2.'):L('Selecciona el fitxer comparatiu de l’exercici 3.','Selecciona el archivo comparativo del ejercicio 3.'))+'</p>'+(!session.finished&&!Object.keys(session.checked).some(id=>session.exam.questions.find(q=>q.id===+id)?.group===g)?'<label class="small">'+e(L('Carrega un arxiu local: ','Carga un archivo local: '))+'<input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" data-audio="'+g+'"></label>':'')+(file?'<audio controls preload="metadata" src="'+e(file.url)+'"></audio>':'<p class="muted">'+e(L('Àudio no disponible al web.','Audio no disponible en la web.'))+'</p>')+'</div>'
+ const file=session.audio[g],listened=!!session.listened[g];
+ const locked=session.finished||Object.keys(session.checked).some(id=>session.exam.questions.find(q=>q.id===+id)?.group===g);
+ const tracks=file?file.tracks.map((t,i)=>'<div class="audio-track"><span class="small">'+e(file.tracks.length>1?L('Fragment ','Fragmento ')+(i+1):L('Reprodueix l’àudio','Reproduce el audio'))+'</span><audio controls preload="metadata" src="'+e(t.url)+'"></audio></div>').join(''):'';
+ return '<div class="audio-panel"><strong>'+e(L('Audició '+g+' · Font oficial','Audición '+g+' · Fuente oficial'))+'</strong><div class="actions audio-actions"><a class="btn" href="'+e(officialAudio(session.exam.id,g))+'" data-official="'+g+'" rel="noopener">'+e(L('↓ Fitxer oficial (ZIP)','↓ Archivo oficial (ZIP)'))+'</a>'+(!locked&&!listened&&!file?btn(L('Ja he escoltat l’àudio','Ya he escuchado el audio'),'heard:'+g,'btn secondary'):'')+'</div><p class="muted">'+e(L('La Generalitat ofereix les audicions en format ZIP. Pots seleccionar el ZIP o un fitxer d’àudio del dispositiu per reproduir-lo aquí. No es puja cap arxiu.','La Generalitat ofrece las audiciones en formato ZIP. Puedes seleccionar el ZIP o un archivo de audio de tu dispositivo para reproducirlo aquí. No se sube ningún archivo.'))+'</p>'+(!locked?'<label class="small audio-select">'+e(L('Selecciona el ZIP o àudio: ','Selecciona el ZIP o audio: '))+'<input type="file" accept=".zip,application/zip,audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac,.mp4" multiple data-audio="'+g+'"></label><p class="muted" id="audio-status-'+g+'" role="status"></p>':'')+tracks+(listened&&!file?'<p class="muted">'+e(L('Audició escoltada · pots respondre.','Audición escuchada · puedes responder.'))+'</p>':'')+'</div>'
+}
+// Extract only selected local ZIPs, never fetch a remote archive.
+const mimeByExt={mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',ogg:'audio/ogg',aac:'audio/aac',flac:'audio/flac',mp4:'audio/mp4',opus:'audio/ogg',aiff:'audio/aiff',aif:'audio/aiff'};
+async function localTracks(file){
+ if(!/\.zip$/i.test(file.name)){const ext=file.name.split('.').pop().toLowerCase();if(!file.type.startsWith('audio/')&&!mimeByExt[ext])throw Error('format');return [{name:file.name,blob:file}]}
+ if(file.size>150*1024*1024)throw Error('size');
+ const b=await file.arrayBuffer(),v=new DataView(b),u=new Uint8Array(b);let end=-1;
+ for(let p=b.byteLength-22;p>=Math.max(0,b.byteLength-65557);p--)if(v.getUint32(p,true)===0x06054b50&&p+22+v.getUint16(p+20,true)===b.byteLength){end=p;break}
+ if(end<0||v.getUint16(end+4,true)!==0||v.getUint16(end+6,true)!==0)throw Error('zip');
+ const count=v.getUint16(end+10,true);if(count>500)throw Error('size');
+ let pos=v.getUint32(end+16,true),total=0;const out=[];
+ for(let k=0;k<count;k++){
+  if(pos+46>b.byteLength||v.getUint32(pos,true)!==0x02014b50)throw Error('zip');
+  const flag=v.getUint16(pos+8,true),method=v.getUint16(pos+10,true),size=v.getUint32(pos+20,true),raw=v.getUint32(pos+24,true),n=v.getUint16(pos+28,true),extra=v.getUint16(pos+30,true),comment=v.getUint16(pos+32,true),off=v.getUint32(pos+42,true);
+  const name=new TextDecoder().decode(u.subarray(pos+46,pos+46+n));pos+=46+n+extra+comment;
+  const ext=name.split('.').pop().toLowerCase();if(!mimeByExt[ext]||name.startsWith('__MACOSX/')||/(^|\/)\._/.test(name))continue;
+  if((flag&1)||off+30>b.byteLength||v.getUint32(off,true)!==0x04034b50)throw Error('zip');
+  total+=raw;if(total>150*1024*1024||out.length>=30)throw Error('size');
+  const start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true);if(start+size>b.byteLength)throw Error('zip');
+  const compressed=new Blob([u.subarray(start,start+size)]);let blob;
+  if(method===0)blob=new Blob([compressed],{type:mimeByExt[ext]});
+  else if(method===8){const reader=compressed.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();let parts=[],len=0;try{while(true){const {done,value}=await reader.read();if(done)break;len+=value.byteLength;if(len>raw||len>150*1024*1024)throw Error('size');parts.push(value)}}finally{await reader.cancel().catch(()=>{})}blob=new Blob(parts,{type:mimeByExt[ext]})}
+  else throw Error('zip');
+  if(blob.size!==raw)throw Error('zip');out.push({name,blob});
+ }
+ if(!out.length)throw Error('empty');return out.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+}
+async function loadLocal(g,files){
+ const active=session,indicator=document.querySelector('#audio-status-'+g);if(indicator)indicator.textContent=L('Preparant els arxius…','Preparando los archivos…');
+ try{const tracks=(await Promise.all(files.map(localTracks))).flat();if(!tracks.length||session!==active||active.finished)return;revokeGroup(active.audio[g]);active.audio[g]={tracks:tracks.map(t=>({url:URL.createObjectURL(t.blob)}))};active.listened[g]=true;saveAttempt();renderAttempt(true)}
+ catch(e){if(indicator)indicator.textContent=L('No s’ha pogut obrir el ZIP. Descomprimeix-lo i selecciona els arxius d’àudio.','No se ha podido abrir el ZIP. Descomprímelo y selecciona los archivos de audio.')}
 }
 function scoring(){let auto=0,autoMax=0,self=0,selfMax=0,pending=0;for(const q of session.exam.questions){if(!available(q))continue;if(!session.finished&&!session.checked[q.id])continue;if(q.options){autoMax+=q.points;if(session.answers[q.id]===q.key)auto+=q.points}else{selfMax+=q.points;if(typeof session.self[q.id]==='number')self+=session.self[q.id];else pending++}}return{auto,autoMax,self,selfMax,pending}}
 function summary(){
@@ -53,23 +92,25 @@ function renderAttempt(keep=false){if(!session){location.hash='exams';return}con
  updateProgress();tick();if(keep)window.scrollTo(0,y)
 }
 function updateProgress(){const el=document.querySelector('#progress');if(el){const n=session.exam.questions.filter(q=>available(q)&&session.answers[q.id]!==undefined&&String(session.answers[q.id]).trim()!=='').length;el.textContent=n+'/16 '+L('respostes','respuestas')}}
-function finish(expired=false){if(!session||session.finished)return;if(!expired&&!confirm(L('Finalitza la pràctica i mostra totes les solucions?','¿Finalizar la práctica y mostrar todas las soluciones?')))return;session.finished=true;renderAttempt();document.querySelector('#result')?.scrollIntoView()}
+function finish(expired=false){if(!session||session.finished)return;if(!expired&&!confirm(L('Finalitza la pràctica i mostra totes les solucions?','¿Finalizar la práctica y mostrar todas las soluciones?')))return;session.finished=true;saveAttempt();renderAttempt();document.querySelector('#result')?.scrollIntoView()}
 function route(){setNav();const [page,key]=location.hash.slice(1).split('/');if(page==='theory')theoryPage(key);else if(page==='attempt')renderAttempt();else home();window.scrollTo(0,0)}
 document.addEventListener('click',ev=>{
+ const official=ev.target.closest('[data-official]');if(official){saveAttempt();return}
  const a=ev.target.closest('.theorylink');if(a&&session)session.lastQ=a.dataset.question;
  const b=ev.target.closest('[data-action]');if(!b)return;
  const [action,id,mode]=b.dataset.action.split(':');
  if(action==='start')start(id,mode);
  if(action==='resume'||action==='resumeQ'){location.hash='attempt';renderAttempt();if(action==='resumeQ'&&session.lastQ)setTimeout(()=>document.querySelector('#q'+session.lastQ)?.scrollIntoView(),50)}
  if(action==='finish')finish();
- if(action==='check'){const q=session.exam.questions.find(x=>x.id===+id);if(available(q)&&(session.answers[id]===undefined||String(session.answers[id]).trim()==='')){alert(L('Respon abans de corregir.','Responde antes de corregir.'));return}session.checked[id]=true;renderAttempt(true)}
+ if(action==='heard'&&!session.finished){session.listened[id]=true;saveAttempt();renderAttempt(true)}
+ if(action==='check'){const q=session.exam.questions.find(x=>x.id===+id);if(available(q)&&(session.answers[id]===undefined||String(session.answers[id]).trim()==='')){alert(L('Respon abans de corregir.','Responde antes de corregir.'));return}session.checked[id]=true;saveAttempt();renderAttempt(true)}
 });
-document.addEventListener('input',ev=>{const el=ev.target;if(!session||session.finished||!el.dataset.id||session.checked[el.dataset.id])return;session.answers[el.dataset.id]=el.type==='radio'?+el.value:el.value;updateProgress()});
+document.addEventListener('input',ev=>{const el=ev.target;if(!session||session.finished||!el.dataset.id||session.checked[el.dataset.id])return;session.answers[el.dataset.id]=el.type==='radio'?+el.value:el.value;saveAttempt();updateProgress()});
 document.addEventListener('change',ev=>{
  const el=ev.target;if(!session)return;
- if(el.dataset.self){if(el.value==='')delete session.self[el.dataset.self];else session.self[el.dataset.self]=+el.value;if(session.finished){const s=document.querySelector('#result');if(s)s.outerHTML=summary()}}
- if(el.dataset.audio&&el.files?.[0]&&!session.finished){const g=el.dataset.audio;const old=session.audio[g];if(old)URL.revokeObjectURL(old.url);session.audio[g]={url:URL.createObjectURL(el.files[0])};renderAttempt(true)}
+ if(el.dataset.self){if(el.value==='')delete session.self[el.dataset.self];else session.self[el.dataset.self]=+el.value;saveAttempt();if(session.finished){const s=document.querySelector('#result');if(s)s.outerHTML=summary()}}
+ if(el.dataset.audio&&el.files?.length&&!session.finished)loadLocal(el.dataset.audio,[...el.files]);
 });
 for(const code of ['ca','es'])document.querySelector('#'+code).onclick=()=>{lang=code;try{localStorage.setItem('rb4-pau-lang',lang)}catch{}route()};
 window.addEventListener('hashchange',route);
-timer=setInterval(tick,1000);route();
+window.addEventListener('pagehide',saveAttempt);const oldScroll=restoreAttempt();timer=setInterval(tick,1000);route();if(location.hash==='#attempt'&&oldScroll!==null)requestAnimationFrame(()=>window.scrollTo(0,oldScroll));
