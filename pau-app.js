@@ -4,7 +4,7 @@ let lang='ca',session=null,timer=null,selectedRegion='cat';
 const storageKey='rb4-pau-attempt-v2';
 const audioFiles={'26-j':'261','26-j5':'265','26-s':'262','25-j':'251','25-j4':'254','25-s':'253','24-j1':'24j1','24-j5':'24j5','24-s3':'24s3'};
 function bundledAudio(id,g){const prefix=audioFiles[id];if(!prefix||g<1||g>(id.startsWith('24-')?2:3))return '';return 'audicions/pau_amus'+prefix+g+'.mp3'}
-function saveAttempt(){if(!session)return;try{window.RB4Progress?.recordExam(session)}catch{}try{const {exam,audio,...state}=session;sessionStorage.setItem(storageKey,JSON.stringify({...state,examId:exam.id,scroll:window.scrollY}));}catch{}}
+function saveAttempt(){if(!session)return;session.integrated={};for(const g of [1,2,3])if(bundledAudio(session.exam.id,g))session.integrated[g]=true;try{window.RB4Progress?.recordExam(session)}catch{}try{const {exam,audio,...state}=session;sessionStorage.setItem(storageKey,JSON.stringify({...state,examId:exam.id,scroll:window.scrollY}));}catch{}}
 function restoreAttempt(){try{const saved=JSON.parse(sessionStorage.getItem(storageKey)||'null');if(!saved)return null;const exam=activeExams.find(x=>x.id===saved.examId);if(!exam)return null;const {examId,scroll,...state}=saved;selectedRegion=exam.region||'cat';session={...state,exam,audio:{},listened:state.listened||{}};return scroll||0}catch{return null}}
 function revokeGroup(file){(file?.tracks||[]).forEach(t=>URL.revokeObjectURL(t.url))}
 try{lang=localStorage.getItem('rb4-pau-lang')==='es'?'es':'ca'}catch{}
